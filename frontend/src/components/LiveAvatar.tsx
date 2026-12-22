@@ -1,5 +1,5 @@
 import type { Avatar } from '../types/game'
-import { ActsBack, ActsFront, ACT_LOOK, ACT_POSES, actFor, bodyClass, hatGone } from './AvatarActs'
+import { ActsBack, ActsFront, HairBack, HairFront, ACT_POSES, actFor, armsHidden, bodyClass, hatGone, lookFor, useFlick, useLate } from './AvatarActs'
 
 export type Mood = 'neutral' | 'thinking' | 'worried' | 'confident' | 'confused' | 'angry'
 export type Scene = 'playing' | 'guessing' | 'continue' | 'won' | 'lost'
@@ -307,7 +307,9 @@ function Effects({ face, mood }: { face: string; mood: Mood }) {
 export default function LiveAvatar({ avatar, size = 200, mood = 'neutral', scene = 'playing' }: Props) {
   const s = STYLES[avatar] ?? STYLES.genie
    const act = actFor(scene, mood)
-  const look = ACT_LOOK[`${avatar}:${act}`] ?? decide(scene, mood)
+    const late = useLate(avatar, act)
+  const flick = useFlick(mood)
+  const look = lookFor(avatar, act, late) ?? decide(scene, mood)
   const faceKey = look.face
   const face = FACES[faceKey]
   const pose = POSES[look.pose] ?? ACT_POSES[look.pose]
@@ -316,7 +318,7 @@ export default function LiveAvatar({ avatar, size = 200, mood = 'neutral', scene
   const eyeX = [88, 112]
 
   return (
-    <svg width={size} height={size * 1.3} viewBox="0 0 200 260" style={{ overflow: 'visible', display: 'block' }}>
+    <svg width={size} height={size * 1.9} viewBox="0 0 200 380" style={{ overflow: 'visible', display: 'block' }}>
       <style>{`
         @keyframes bob{0%,100%{transform:translateY(0) rotate(-0.6deg);}50%{transform:translateY(-6px) rotate(0.6deg);}}
         @keyframes blink{0%,92%,100%{transform:scaleY(1);}95.5%{transform:scaleY(0.08);}}
@@ -352,10 +354,11 @@ export default function LiveAvatar({ avatar, size = 200, mood = 'neutral', scene
         .la-led{animation:antenna 1.6s ease-in-out infinite;}
         .la-parrot{animation:parrotBob 2.6s ease-in-out infinite;}
       `}</style>
-            <ActsBack avatar={avatar} act={act} />
+            <ActsBack avatar={avatar} act={act} late={late} />
       <g className={bodyClass(avatar, act)}>
         <Torso avatar={avatar} s={s} />
         <rect x={91} y={112} width={18} height={36} rx={6} fill={s.robot ? '#737b88' : s.skin} />
+                <HairBack avatar={avatar} />
 
         {/* head */}
         {s.robot ? (
@@ -373,6 +376,7 @@ export default function LiveAvatar({ avatar, size = 200, mood = 'neutral', scene
           <path d="M66 92 Q68 130 100 154 Q132 130 134 92 Q124 108 100 106 Q76 108 66 92 Z" fill="#f3f4f6" stroke="#d1d5db" strokeWidth={1} />
         )}
 
+        <HairFront avatar={avatar} />
         {/* cheeks (anger / happiness) */}
         {face.cheeks ? (
           <>
@@ -452,10 +456,14 @@ export default function LiveAvatar({ avatar, size = 200, mood = 'neutral', scene
         )}
 
         {/* arms always in front */}
-        <Arm pose={pose.l} s={s} mirror={false} out={pose.out} wobble={pose.wobble === 'scratch' ? 'none' : pose.wobble} />
-        <Arm pose={pose.r} s={s} mirror out={pose.out} wobble={pose.wobble === 'scratch' ? 'scratch' : pose.wobble} />
+                {!armsHidden(avatar, act) && (
+          <>
+            <Arm pose={pose.l} s={s} mirror={false} out={pose.out} wobble={pose.wobble === 'scratch' ? 'none' : pose.wobble} />
+            <Arm pose={pose.r} s={s} mirror out={pose.out} wobble={pose.wobble === 'scratch' ? 'scratch' : pose.wobble} />
+          </>
+        )}
 
-        <ActsFront avatar={avatar} act={act} />
+        <ActsFront avatar={avatar} act={act} late={late} mood={mood} hand={pose.r} flick={flick} />
         <Effects face={faceKey} mood={mood} />
       </g>
     </svg>

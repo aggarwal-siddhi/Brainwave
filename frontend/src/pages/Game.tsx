@@ -10,6 +10,25 @@ import { THEMES, loadTheme, saveTheme, type ThemeName } from '../utils/theme'
 
 const MAX_Q = 70
 
+// background glow the wizard conjures when his mood changes
+const WIZARD_TINT: Record<string, string> = {
+  thinking: 'rgba(99,102,241,0.16)',
+  worried: 'rgba(56,189,248,0.14)',
+  confident: 'rgba(251,191,36,0.16)',
+  confused: 'rgba(245,158,11,0.14)',
+  angry: 'rgba(239,68,68,0.24)',
+}
+
+function useWidth() {
+  const [w, setW] = useState(() => (typeof window === 'undefined' ? 1024 : window.innerWidth))
+  useEffect(() => {
+    const f = () => setW(window.innerWidth)
+    window.addEventListener('resize', f)
+    return () => window.removeEventListener('resize', f)
+  }, [])
+  return w
+}
+
 export default function Game() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -39,6 +58,9 @@ export default function Game() {
   const [themeName, setThemeName] = useState<ThemeName>(loadTheme())
   const lastRaw = useRef<Mood>('neutral')
   const t = THEMES[themeName]
+  const width = useWidth()
+  const small = width < 720
+  const avSize = small ? Math.max(110, Math.min(150, Math.round(width * 0.38))) : 230
 
   useEffect(() => { startGame() }, [])
 
@@ -180,23 +202,23 @@ export default function Game() {
     'playing'
 
   const primaryBtn = {
-    padding: '0.8rem 2rem', fontSize: '1rem', fontWeight: 700, background: t.primary, color: t.primaryText,
+    padding: '0.8rem 1.6rem', minHeight: 48, fontSize: '1rem', fontWeight: 700, background: t.primary, color: t.primaryText,
     border: 'none', borderRadius: '12px', cursor: 'pointer',
   } as const
   const quietBtn = {
-    padding: '0.8rem 2rem', fontSize: '1rem', fontWeight: 600, background: t.btn, color: t.text,
+    padding: '0.8rem 1.6rem', minHeight: 48, fontSize: '1rem', fontWeight: 600, background: t.btn, color: t.text,
     border: `1px solid ${t.border}`, borderRadius: '12px', cursor: 'pointer',
   } as const
   const chip = {
     background: t.panel, border: `1px solid ${t.border}`, borderRadius: '20px', padding: '0.35rem 0.9rem',
-    fontSize: '0.82rem', color: t.muted,
+    fontSize: '0.82rem', color: t.muted, whiteSpace: 'nowrap',
   } as const
 
   if (loading && state.status === 'idle') {
     return (
-      <div style={{ minHeight: '100vh', background: t.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: t.text, fontFamily: 'Segoe UI, sans-serif' }}>
+      <div style={{ minHeight: '100dvh', background: t.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: t.text, fontFamily: 'Segoe UI, sans-serif' }}>
         <div style={{ textAlign: 'center' }}>
-          <LiveAvatar avatar={avatar} size={170} />
+          <LiveAvatar avatar={avatar} size={avSize} />
           <p style={{ color: t.muted, marginTop: '1rem' }}>Warming up...</p>
         </div>
       </div>
@@ -204,138 +226,160 @@ export default function Game() {
   }
 
   return (
-    <div style={{
-      minHeight: '100vh', background: t.bg, color: t.text,
-      display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '2.5rem',
-      fontFamily: 'Segoe UI, sans-serif', padding: '4.5rem 2rem 2rem', position: 'relative', overflow: 'hidden',
-      transition: 'background 0.4s ease, color 0.4s ease',
-    }}>
+    <div className="bw-page" style={{ background: t.bg, color: t.text }}>
+      <style>{`
+.bw-page{min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;padding:1rem 1.25rem 2rem;position:relative;overflow-x:hidden;font-family:'Segoe UI',sans-serif;transition:background .4s ease,color .4s ease;}
+.bw-top{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;position:relative;z-index:2;}
+.bw-top-right{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
+.bw-main{flex:1;display:flex;align-items:center;justify-content:center;gap:2.5rem;flex-wrap:wrap;position:relative;z-index:1;padding-top:.5rem;}
+.bw-avatar{flex:0 0 auto;display:flex;justify-content:center;}
+.bw-panel{flex:1 1 380px;max-width:460px;min-width:0;width:100%;}
+.bw-panel *{overflow-wrap:anywhere;}
+.bw-answers{display:flex;flex-direction:column;gap:.5rem;margin-bottom:1rem;}
+.bw-row{display:flex;gap:.8rem;flex-wrap:wrap;}
+.bw-learn{display:flex;gap:.5rem;flex-wrap:wrap;}
+.bw-learn input{flex:1 1 160px;min-width:0;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+@keyframes cardIn{0%{opacity:0;transform:scale(0.96);}100%{opacity:1;transform:scale(1);}}
+@media (max-width:720px){
+  .bw-page{padding:.75rem 1rem 1.5rem;}
+  .bw-main{flex-direction:column;gap:.4rem;justify-content:flex-start;}
+  .bw-panel{flex:0 0 auto;max-width:none;}
+  .bw-answers{display:grid;grid-template-columns:1fr 1fr;}
+  .bw-answers button:last-child{grid-column:1/-1;}
+  .bw-q{font-size:1.12rem !important;}
+}`}</style>
+
+      {avatar === 'wizard' && Object.entries(WIZARD_TINT).map(([m, c]) => (
+        <div key={m} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, opacity: mood === m ? 1 : 0, transition: 'opacity 1.2s ease', background: `radial-gradient(ellipse at 28% 45%, ${c} 0%, transparent 70%)` }} />
+      ))}
+
       <div style={{ position: 'absolute', top: '8%', left: '4%', width: '320px', height: '320px', borderRadius: '50%', background: `radial-gradient(circle, ${t.orb} 0%, transparent 70%)`, filter: 'blur(40px)', pointerEvents: 'none' }} />
 
-      <style>{`@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
-@keyframes cardIn{0%{opacity:0;transform:scale(0.96);}100%{opacity:1;transform:scale(1);}}`}</style>
+      <header className="bw-top">
+        <button onClick={() => navigate('/')} style={{ background: 'transparent', border: 'none', color: t.muted, fontSize: '1rem', cursor: 'pointer', padding: '0.4rem 0' }}>← Home</button>
+        <div className="bw-top-right">
+          <ThemeSwitcher value={themeName} onPick={pickTheme} />
+          <button onClick={toggleSound} style={{ ...chip, cursor: 'pointer' }}>Sound {soundOff ? 'off' : 'on'}</button>
+          <div style={chip}>Q {state.questionCount + 1} / {MAX_Q}</div>
+        </div>
+      </header>
 
-      <button onClick={() => navigate('/')} style={{ position: 'absolute', top: '1.3rem', left: '1.5rem', background: 'transparent', border: 'none', color: t.muted, fontSize: '1rem', cursor: 'pointer' }}>← Home</button>
+      <main className="bw-main">
+        <div className="bw-avatar">
+          <LiveAvatar avatar={avatar} size={avSize} mood={mood} scene={scene} />
+        </div>
 
-      <div style={{ position: 'absolute', top: '1.2rem', right: '1.5rem', display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <ThemeSwitcher value={themeName} onPick={pickTheme} />
-        <button onClick={toggleSound} style={{ ...chip, cursor: 'pointer' }}>Sound {soundOff ? 'off' : 'on'}</button>
-        <div style={chip}>Question {state.questionCount + 1} / {MAX_Q}</div>
-      </div>
-
-      <div style={{ flex: '0 0 auto' }}>
-        <LiveAvatar avatar={avatar} size={250} mood={mood} scene={scene} />
-      </div>
-
-      <div style={{ flex: '1 1 380px', maxWidth: '460px', minWidth: 0 }}>
-        {state.status === 'playing' && (
-          <div style={{ animation: 'fadeIn 0.35s ease' }}>
-            <p style={{ color: t.accent, fontSize: '0.9rem', fontStyle: 'italic', margin: '0 0 0.5rem', minHeight: '1.3rem' }}>{prefix}</p>
-            <div style={{ background: t.panel, border: `1px solid ${t.border}`, borderRadius: '16px', padding: '1.4rem', marginBottom: '1.1rem' }}>
-              <p style={{ fontSize: '1.3rem', fontWeight: 650, margin: 0, lineHeight: 1.4 }}>{state.currentQuestion}</p>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' }}>
-              {buttons.map(b => (
-                <button
-                  key={b.value}
-                  disabled={loading}
-                  onClick={() => handleAnswer(b.value)}
-                  onMouseEnter={() => setHovered(b.value)}
-                  onMouseLeave={() => setHovered(null)}
-                  style={{
-                    padding: '0.7rem 1rem', fontSize: '1rem', fontWeight: 600, textAlign: 'left',
-                    background: hovered === b.value ? t.btnHover : t.btn, color: t.text,
-                    border: `1px solid ${t.border}`, borderLeft: `4px solid ${b.edge}`, borderRadius: '10px',
-                    cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
-                    transition: 'background 0.15s ease',
-                  }}
-                >
-                  {b.label}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button onClick={handleGiveUp} style={{ background: 'transparent', border: 'none', color: t.muted, fontSize: '0.85rem', cursor: 'pointer', textDecoration: 'underline' }}>
-                Give up
-              </button>
-              {state.questionCount > 0 && (
-                <button onClick={handleBack} disabled={loading} style={{ ...chip, cursor: 'pointer' }}>← Go back</button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {state.status === 'guessing' && !continuePrompt && (
-          <div style={{ animation: 'cardIn 0.5s ease' }}>
-            <p style={{ color: t.accent, fontStyle: 'italic', margin: '0 0 0.8rem' }}>{avatarConfig.guessPrefix[0]}</p>
-            <div style={{ background: t.panel, border: `1px solid ${t.border}`, borderRadius: '18px', padding: '1.8rem', marginBottom: '1.2rem', textAlign: 'center' }}>
-              {state.guess && (
-                <img
-                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(state.guess)}&size=200&background=${t.accent.replace('#', '')}&color=fff&bold=true&rounded=true&font-size=0.4`}
-                  alt={state.guess}
-                  style={{ width: '130px', height: '130px', borderRadius: '50%', border: `3px solid ${t.accent}`, marginBottom: '0.9rem' }}
-                />
-              )}
-              <p style={{ fontSize: '1.9rem', fontWeight: 800, margin: 0 }}>{state.guess}</p>
-              {state.guessDescription && (
-                <p style={{ color: t.muted, fontSize: '0.92rem', margin: '0.6rem 0 0', lineHeight: 1.5 }}>{state.guessDescription}</p>
-              )}
-            </div>
-            <p style={{ color: t.muted, margin: '0 0 0.8rem' }}>Am I right?</p>
-            <div style={{ display: 'flex', gap: '0.8rem' }}>
-              <button onClick={() => handleGuessResult(true)} disabled={loading} style={primaryBtn}>Yes</button>
-              <button onClick={() => handleGuessResult(false)} disabled={loading} style={quietBtn}>No</button>
-            </div>
-          </div>
-        )}
-
-        {state.status === 'guessing' && continuePrompt && (
-          <div style={{ animation: 'fadeIn 0.35s ease' }}>
-            <p style={{ fontSize: '1.5rem', fontWeight: 750, margin: '0 0 0.4rem' }}>Not {state.guess}?</p>
-            <p style={{ color: t.muted, margin: '0 0 1.4rem' }}>I have more questions. Shall we keep going?</p>
-            <div style={{ display: 'flex', gap: '0.8rem' }}>
-              <button onClick={() => handleContinue(true)} style={primaryBtn}>Continue</button>
-              <button onClick={() => handleContinue(false)} style={quietBtn}>I win</button>
-            </div>
-          </div>
-        )}
-
-        {state.status === 'won' && (
-          <div style={{ animation: 'fadeIn 0.35s ease' }}>
-            <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0 0 0.4rem' }}>Got it.</p>
-            <p style={{ color: t.muted, margin: '0 0 0.5rem' }}>{avatarConfig.winMessage}</p>
-            <p style={{ color: t.muted, fontSize: '0.9rem', margin: '0 0 1.4rem' }}>Solved in {state.questionCount} questions</p>
-            <button onClick={() => navigate('/avatar')} style={primaryBtn}>Play again</button>
-          </div>
-        )}
-
-        {(state.status === 'lost' || state.status === 'given_up') && (
-          <div style={{ animation: 'fadeIn 0.35s ease' }}>
-            <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0 0 0.4rem' }}>
-              {state.status === 'given_up' ? 'You gave up.' : 'You stumped me.'}
-            </p>
-            <p style={{ color: t.muted, margin: '0 0 1.4rem' }}>{avatarConfig.loseMessage}</p>
-            {!learnDone ? (
-              <div style={{ marginBottom: '1.4rem' }}>
-                <p style={{ margin: '0 0 0.6rem' }}>Who were you thinking of? Teach me.</p>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <input
-                    value={learnName}
-                    onChange={e => setLearnName(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') handleLearn() }}
-                    placeholder="Character name"
-                    style={{ flex: 1, padding: '0.7rem 0.9rem', borderRadius: '10px', border: `1px solid ${t.border}`, background: t.panel, color: t.text, fontSize: '1rem' }}
-                  />
-                  <button onClick={handleLearn} style={{ ...primaryBtn, padding: '0.7rem 1.2rem' }}>Teach</button>
-                </div>
+        <div className="bw-panel">
+          {state.status === 'playing' && (
+            <div style={{ animation: 'fadeIn 0.35s ease' }}>
+              <p style={{ color: t.accent, fontSize: '0.9rem', fontStyle: 'italic', margin: '0 0 0.5rem', minHeight: '1.3rem' }}>{prefix}</p>
+              <div style={{ background: t.panel, border: `1px solid ${t.border}`, borderRadius: '16px', padding: '1.2rem', marginBottom: '1rem' }}>
+                <p className="bw-q" style={{ fontSize: '1.3rem', fontWeight: 650, margin: 0, lineHeight: 1.4, color: t.text }}>{state.currentQuestion}</p>
               </div>
-            ) : (
-              <p style={{ color: t.yes, margin: '0 0 1.4rem' }}>Thank you. I will remember that one.</p>
-            )}
-            <button onClick={() => navigate('/avatar')} style={primaryBtn}>Play again</button>
-          </div>
-        )}
-      </div>
+              <div className="bw-answers">
+                {buttons.map(b => (
+                  <button
+                    key={b.value}
+                    disabled={loading}
+                    onClick={() => handleAnswer(b.value)}
+                    onMouseEnter={() => setHovered(b.value)}
+                    onMouseLeave={() => setHovered(null)}
+                    style={{
+                      padding: '0.7rem 1rem', minHeight: 48, fontSize: '1rem', fontWeight: 600, textAlign: 'left',
+                      background: hovered === b.value ? t.btnHover : t.btn, color: t.text,
+                      border: `1px solid ${t.border}`, borderLeft: `4px solid ${b.edge}`, borderRadius: '10px',
+                      cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
+                      transition: 'background 0.15s ease',
+                    }}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <button onClick={handleGiveUp} style={{ background: 'transparent', border: 'none', color: t.muted, fontSize: '0.9rem', cursor: 'pointer', textDecoration: 'underline', padding: '0.6rem 0' }}>
+                  Give up
+                </button>
+                {state.questionCount > 0 && (
+                  <button onClick={handleBack} disabled={loading} style={{ ...chip, cursor: 'pointer', minHeight: 40 }}>← Go back</button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {state.status === 'guessing' && !continuePrompt && (
+            <div style={{ animation: 'cardIn 0.5s ease' }}>
+              <p style={{ color: t.accent, fontStyle: 'italic', margin: '0 0 0.8rem' }}>{avatarConfig.guessPrefix[0]}</p>
+              <div style={{ background: t.panel, border: `1px solid ${t.border}`, borderRadius: '18px', padding: '1.4rem', marginBottom: '1.1rem', textAlign: 'center' }}>
+                {state.guess && (
+                  <img
+                    src={state.guessImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(state.guess)}&size=200&background=${t.accent.replace('#', '')}&color=fff&bold=true&rounded=true&font-size=0.4`}
+                    alt={state.guess}
+                    style={{ width: '120px', height: '120px', objectFit: 'cover', borderRadius: '50%', border: `3px solid ${t.accent}`, marginBottom: '0.9rem' }}
+                  />
+                )}
+                <p style={{ fontSize: '1.7rem', fontWeight: 800, margin: 0, color: t.text }}>{state.guess}</p>
+                {state.guessDescription && (
+                  <p style={{ color: t.muted, fontSize: '0.92rem', margin: '0.6rem 0 0', lineHeight: 1.5 }}>{state.guessDescription}</p>
+                )}
+              </div>
+              <p style={{ color: t.muted, margin: '0 0 0.8rem' }}>Am I right?</p>
+              <div className="bw-row">
+                <button onClick={() => handleGuessResult(true)} disabled={loading} style={{ ...primaryBtn, flex: '1 1 120px' }}>Yes</button>
+                <button onClick={() => handleGuessResult(false)} disabled={loading} style={{ ...quietBtn, flex: '1 1 120px' }}>No</button>
+              </div>
+            </div>
+          )}
+
+          {state.status === 'guessing' && continuePrompt && (
+            <div style={{ animation: 'fadeIn 0.35s ease' }}>
+              <p style={{ fontSize: '1.5rem', fontWeight: 750, margin: '0 0 0.4rem', color: t.text }}>Not {state.guess}?</p>
+              <p style={{ color: t.muted, margin: '0 0 1.2rem' }}>I have more questions. Shall we keep going?</p>
+              <div className="bw-row">
+                <button onClick={() => handleContinue(true)} style={{ ...primaryBtn, flex: '1 1 120px' }}>Continue</button>
+                <button onClick={() => handleContinue(false)} style={{ ...quietBtn, flex: '1 1 120px' }}>I win</button>
+              </div>
+            </div>
+          )}
+
+          {state.status === 'won' && (
+            <div style={{ animation: 'fadeIn 0.35s ease' }}>
+              <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0 0 0.4rem', color: t.text }}>Got it.</p>
+              <p style={{ color: t.muted, margin: '0 0 0.5rem' }}>{avatarConfig.winMessage}</p>
+              <p style={{ color: t.muted, fontSize: '0.9rem', margin: '0 0 1.4rem' }}>Solved in {state.questionCount} questions</p>
+              <button onClick={() => navigate('/avatar')} style={primaryBtn}>Play again</button>
+            </div>
+          )}
+
+          {(state.status === 'lost' || state.status === 'given_up') && (
+            <div style={{ animation: 'fadeIn 0.35s ease' }}>
+              <p style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0 0 0.4rem', color: t.text }}>
+                {state.status === 'given_up' ? 'You gave up.' : 'You stumped me.'}
+              </p>
+              <p style={{ color: t.muted, margin: '0 0 1.2rem' }}>{avatarConfig.loseMessage}</p>
+              {!learnDone ? (
+                <div style={{ marginBottom: '1.2rem' }}>
+                  <p style={{ margin: '0 0 0.6rem', color: t.text }}>Who were you thinking of? Teach me.</p>
+                  <div className="bw-learn">
+                    <input
+                      value={learnName}
+                      onChange={e => setLearnName(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') handleLearn() }}
+                      placeholder="Character name"
+                      style={{ padding: '0.7rem 0.9rem', minHeight: 48, boxSizing: 'border-box', borderRadius: '10px', border: `1px solid ${t.border}`, background: t.panel, color: t.text, fontSize: '1rem' }}
+                    />
+                    <button onClick={handleLearn} style={{ ...primaryBtn, padding: '0.7rem 1.2rem' }}>Teach</button>
+                  </div>
+                </div>
+              ) : (
+                <p style={{ color: t.yes, margin: '0 0 1.2rem' }}>Thank you. I will remember that one.</p>
+              )}
+              <button onClick={() => navigate('/avatar')} style={primaryBtn}>Play again</button>
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   )
 }
